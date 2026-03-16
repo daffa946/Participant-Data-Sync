@@ -1,9 +1,10 @@
 import React, { useState } from "react";
 import { useListPeserta, useGetKuponSummary, useUpdatePeserta, useDeletePeserta } from "@workspace/api-client-react";
 import { Card, CardContent, CardHeader, CardTitle, Badge, Button, Input, Label } from "@/components/ui-elements";
-import { Search, UserCheck, Utensils, Coffee, AlertCircle, Pencil, Trash2, X, Save } from "lucide-react";
+import { Search, UserCheck, Utensils, Coffee, AlertCircle, Pencil, Trash2, X, Save, QrCode } from "lucide-react";
 import { getCurrentDateString, formatHijriDate } from "@/lib/utils";
 import { useQueryClient } from "@tanstack/react-query";
+import { QRCodeSVG } from "qrcode.react";
 
 type Peserta = {
   id: number;
@@ -120,9 +121,74 @@ function EditModal({ peserta, onClose }: { peserta: Peserta; onClose: () => void
   );
 }
 
+function QRModal({ peserta, onClose }: { peserta: Peserta; onClose: () => void }) {
+  const wrapperRef = React.useRef<HTMLDivElement>(null);
+
+  const handleDownload = () => {
+    const svgEl = wrapperRef.current?.querySelector("svg");
+    if (!svgEl) return;
+    const size = 600;
+    const canvas = document.createElement("canvas");
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    const serializer = new XMLSerializer();
+    const svgStr = serializer.serializeToString(svgEl);
+    const blob = new Blob([svgStr], { type: "image/svg+xml" });
+    const url = URL.createObjectURL(blob);
+    const img = new Image();
+    img.onload = () => {
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, size, size);
+      ctx.drawImage(img, 0, 0, size, size);
+      const a = document.createElement("a");
+      a.download = `QR-${peserta.nomorPeserta}.png`;
+      a.href = canvas.toDataURL("image/png");
+      a.click();
+      URL.revokeObjectURL(url);
+    };
+    img.src = url;
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm" onClick={onClose}>
+      <div className="bg-card rounded-2xl shadow-2xl w-full max-w-xs border border-border" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-center justify-between p-5 border-b border-border">
+          <div>
+            <h2 className="text-base font-bold text-foreground">QR Code Peserta</h2>
+            <p className="text-xs text-muted-foreground mt-0.5">{peserta.nomorPeserta} · {peserta.nama}</p>
+          </div>
+          <button
+            onClick={onClose}
+            className="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-secondary text-muted-foreground hover:text-foreground transition-colors"
+          >
+            <X size={18} />
+          </button>
+        </div>
+        <div className="flex flex-col items-center gap-4 p-6">
+          <div ref={wrapperRef} className="bg-white p-4 rounded-xl shadow-inner border border-border">
+            <QRCodeSVG
+              value={peserta.qrCode}
+              size={200}
+              level="H"
+              includeMargin={false}
+            />
+          </div>
+          <p className="text-xs font-mono text-muted-foreground break-all text-center">{peserta.qrCode}</p>
+          <Button variant="outline" className="w-full" onClick={handleDownload}>
+            Unduh QR Code (PNG)
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function Dashboard() {
   const [search, setSearch] = useState("");
   const [editingPeserta, setEditingPeserta] = useState<Peserta | null>(null);
+  const [qrPeserta, setQrPeserta] = useState<Peserta | null>(null);
   const today = getCurrentDateString();
 
   const queryClient = useQueryClient();
@@ -150,10 +216,10 @@ export default function Dashboard() {
   return (
     <div className="space-y-8">
       {editingPeserta && (
-        <EditModal
-          peserta={editingPeserta}
-          onClose={() => setEditingPeserta(null)}
-        />
+        <EditModal peserta={editingPeserta} onClose={() => setEditingPeserta(null)} />
+      )}
+      {qrPeserta && (
+        <QRModal peserta={qrPeserta} onClose={() => setQrPeserta(null)} />
       )}
 
       <div>
@@ -323,6 +389,13 @@ export default function Dashboard() {
                     </td>
                     <td className="px-6 py-4">
                       <div className="flex items-center justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                        <button
+                          onClick={() => setQrPeserta(peserta as Peserta)}
+                          className="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-secondary text-muted-foreground hover:text-foreground transition-colors"
+                          title="Lihat QR Code"
+                        >
+                          <QrCode size={15} />
+                        </button>
                         <button
                           onClick={() => setEditingPeserta(peserta as Peserta)}
                           className="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-primary/10 text-muted-foreground hover:text-primary transition-colors"
