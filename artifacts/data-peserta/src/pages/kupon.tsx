@@ -150,7 +150,7 @@ export default function Kupon() {
               </div>
               <form onSubmit={handleManualSubmit} className="mt-4 flex gap-2">
                 <Input
-                  placeholder="Ketik ID / QR Code / NFC UID"
+                  placeholder="Nama, No. Peserta, QR Code, atau NFC UID"
                   value={manualId}
                   onChange={(e) => setManualId(e.target.value)}
                   className="bg-secondary/50"

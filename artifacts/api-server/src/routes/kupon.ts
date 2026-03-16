@@ -94,12 +94,42 @@ router.post("/scan", async (req, res) => {
     const { identifier, jenisKupon, tanggal } = body;
 
     const allPeserta = await db.select().from(pesertaTable);
-    const peserta = allPeserta.find(
-      (p) => p.qrCode === identifier || p.nfcUid === identifier || p.nomorPeserta === identifier
+    const idLower = identifier.toLowerCase().trim();
+
+    let peserta = allPeserta.find(
+      (p) =>
+        p.qrCode === identifier ||
+        p.nfcUid === identifier ||
+        p.nomorPeserta === identifier
     );
 
     if (!peserta) {
-      res.status(400).json({ error: "Peserta tidak ditemukan. QR/NFC tidak dikenali." });
+      const byName = allPeserta.filter(
+        (p) => p.nama.toLowerCase() === idLower
+      );
+      if (byName.length === 1) {
+        peserta = byName[0];
+      } else if (byName.length > 1) {
+        res.status(400).json({ error: `Ditemukan ${byName.length} peserta dengan nama "${identifier}". Gunakan QR Code atau No. Peserta agar lebih spesifik.` });
+        return;
+      }
+    }
+
+    if (!peserta) {
+      const byNamePartial = allPeserta.filter(
+        (p) => p.nama.toLowerCase().includes(idLower)
+      );
+      if (byNamePartial.length === 1) {
+        peserta = byNamePartial[0];
+      } else if (byNamePartial.length > 1) {
+        const namaList = byNamePartial.slice(0, 5).map((p) => p.nama).join(", ");
+        res.status(400).json({ error: `Nama "${identifier}" cocok dengan beberapa peserta: ${namaList}. Ketik nama lengkap atau gunakan No. Peserta.` });
+        return;
+      }
+    }
+
+    if (!peserta) {
+      res.status(400).json({ error: "Peserta tidak ditemukan. Coba dengan nama lengkap, No. Peserta, atau scan QR Code." });
       return;
     }
 
