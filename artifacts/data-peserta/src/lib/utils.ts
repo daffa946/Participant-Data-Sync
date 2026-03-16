@@ -59,9 +59,38 @@ interface HijriParts {
   day: number;
 }
 
-/** Parse Hijri date from a Date object using WITA timezone */
+/**
+ * Perkiraan jam Maghrib WITA.
+ * Hari Hijriyah dimulai saat Maghrib, bukan tengah malam.
+ * Jam 18:00 WITA dipakai sebagai batas Maghrib (pendekatan umum untuk wilayah WITA).
+ */
+const MAGHRIB_HOUR_WITA = 18;
+
+/**
+ * Parse Hijri date dari Date object menggunakan timezone WITA.
+ * Jika jam WITA >= 18:00 (sudah Maghrib), maka hari Hijriyah sudah berganti
+ * ke hari berikutnya, sehingga kita gunakan tanggal Gregorian +1.
+ */
 export function getHijriParts(date?: Date): HijriParts {
-  const d = date ?? new Date();
+  let d = date ?? new Date();
+
+  // Jika tidak ada date eksplisit (artinya "sekarang"), cek apakah sudah Maghrib
+  if (!date) {
+    const witaHour = parseInt(
+      new Intl.DateTimeFormat("en-US", {
+        timeZone: WITA_TZ,
+        hour: "2-digit",
+        hour12: false,
+      }).format(d),
+      10
+    );
+    if (witaHour >= MAGHRIB_HOUR_WITA) {
+      // Sudah Maghrib → hari Hijriyah berikutnya → pakai Gregorian +1
+      d = new Date(d);
+      d.setDate(d.getDate() + 1);
+    }
+  }
+
   const parts = new Intl.DateTimeFormat("en-u-ca-islamic", {
     timeZone: WITA_TZ,
     year: "numeric",
