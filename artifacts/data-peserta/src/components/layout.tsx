@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { Link, useLocation } from "wouter";
-import { Users, QrCode, UserPlus, Smartphone, Download, Menu, X, MoonStar } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { Users, QrCode, UserPlus, Smartphone, Download, Menu, X, MoonStar, Clock } from "lucide-react";
+import { cn, useWitaClock, getHijriParts, HIJRI_MONTH_ID_MAP } from "@/lib/utils";
 import { motion, AnimatePresence } from "framer-motion";
 
 const navItems = [
@@ -12,9 +12,37 @@ const navItems = [
   { path: "/export", label: "Export Data", icon: Download },
 ];
 
+function SidebarClock() {
+  const time = useWitaClock();
+  const { day, month, year } = getHijriParts();
+  const monthName = HIJRI_MONTH_ID_MAP[month] ?? `Bulan ${month}`;
+
+  return (
+    <div className="bg-gradient-to-br from-primary to-emerald-800 rounded-2xl p-5 text-white shadow-xl shadow-primary/20 relative overflow-hidden">
+      <div className="absolute -right-4 -top-4 opacity-10">
+        <MoonStar size={80} />
+      </div>
+      <div className="flex items-center gap-2 mb-3">
+        <Clock size={14} className="text-white/70" />
+        <span className="text-xs text-white/70 font-medium uppercase tracking-wide">WITA</span>
+      </div>
+      <div className="font-mono text-3xl font-bold tracking-widest mb-2 tabular-nums">
+        {time}
+      </div>
+      <div className="text-white/90 text-sm font-semibold">
+        {day} {monthName} {year} H
+      </div>
+      <p className="text-white/60 text-xs mt-1">Ramadhan · Waktu Indonesia Tengah</p>
+    </div>
+  );
+}
+
 export function Layout({ children }: { children: React.ReactNode }) {
   const [location] = useLocation();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const time = useWitaClock();
+  const { day, month, year } = getHijriParts();
+  const monthName = HIJRI_MONTH_ID_MAP[month] ?? `Bulan ${month}`;
 
   return (
     <div className="min-h-screen bg-background flex flex-col md:flex-row font-sans pattern-bg">
@@ -26,18 +54,32 @@ export function Layout({ children }: { children: React.ReactNode }) {
           </div>
           <span className="font-display font-bold text-lg text-primary">Data Itikaf</span>
         </div>
-        <button 
-          onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-          className="p-2 -mr-2 text-foreground/80 hover:bg-secondary rounded-lg"
-        >
-          {isMobileMenuOpen ? <X size={24} /> : <Menu size={24} />}
-        </button>
+        <div className="flex items-center gap-3">
+          <div className="text-right hidden sm:block">
+            <div className="font-mono text-sm font-bold text-primary tabular-nums">{time} WITA</div>
+            <div className="text-xs text-muted-foreground">{day} {monthName} {year} H</div>
+          </div>
+          <button
+            onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+            className="p-2 -mr-2 text-foreground/80 hover:bg-secondary rounded-lg"
+          >
+            {isMobileMenuOpen ? <X size={24} /> : <Menu size={24} />}
+          </button>
+        </div>
+      </div>
+
+      {/* Mobile Clock Bar */}
+      <div className="md:hidden flex items-center justify-center gap-3 py-2 px-4 bg-primary/5 border-b border-primary/10">
+        <Clock size={14} className="text-primary" />
+        <span className="font-mono text-base font-bold text-primary tabular-nums">{time} WITA</span>
+        <span className="text-muted-foreground text-xs">·</span>
+        <span className="text-sm text-muted-foreground">{day} {monthName} {year} H</span>
       </div>
 
       {/* Mobile Menu Dropdown */}
       <AnimatePresence>
         {isMobileMenuOpen && (
-          <motion.div 
+          <motion.div
             initial={{ opacity: 0, y: -10 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -10 }}
@@ -93,15 +135,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
             })}
           </nav>
         </div>
-        
+
         <div className="mt-auto p-6">
-          <div className="bg-gradient-to-br from-primary to-emerald-800 rounded-2xl p-5 text-white shadow-xl shadow-primary/20 relative overflow-hidden">
-            <div className="absolute -right-4 -top-4 opacity-10">
-              <MoonStar size={80} />
-            </div>
-            <h4 className="font-display font-semibold mb-1">Ramadhan 1446 H</h4>
-            <p className="text-white/80 text-sm mb-4 leading-relaxed">Sistem manajemen peserta dan konsumsi itikaf.</p>
-          </div>
+          <SidebarClock />
         </div>
       </div>
 

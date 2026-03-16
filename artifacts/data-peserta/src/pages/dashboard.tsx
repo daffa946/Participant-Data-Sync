@@ -2,17 +2,17 @@ import React from "react";
 import { useListPeserta, useGetKuponSummary } from "@workspace/api-client-react";
 import { Card, CardContent, CardHeader, CardTitle, Badge } from "@/components/ui-elements";
 import { Search, UserCheck, Utensils, Coffee, AlertCircle } from "lucide-react";
-import { getCurrentDateString } from "@/lib/utils";
+import { getCurrentDateString, formatHijriDate } from "@/lib/utils";
 
 export default function Dashboard() {
   const [search, setSearch] = React.useState("");
   const today = getCurrentDateString();
-  
+
   const { data: pesertaList = [], isLoading: isLoadingPeserta } = useListPeserta();
   const { data: summary, isLoading: isLoadingSummary } = useGetKuponSummary({ tanggal: today });
 
-  const filteredPeserta = pesertaList.filter(p => 
-    p.nama.toLowerCase().includes(search.toLowerCase()) || 
+  const filteredPeserta = pesertaList.filter(p =>
+    p.nama.toLowerCase().includes(search.toLowerCase()) ||
     p.nomorPeserta.includes(search) ||
     p.qrCode.includes(search)
   );
@@ -20,8 +20,10 @@ export default function Dashboard() {
   return (
     <div className="space-y-8">
       <div>
-        <h1 className="text-3xl md:text-4xl font-display font-bold text-foreground mb-2">Dashboard</h1>
-        <p className="text-muted-foreground">Ringkasan data peserta itikaf dan status konsumsi hari ini.</p>
+        <h1 className="text-3xl md:text-4xl font-display font-bold text-foreground mb-1">Dashboard</h1>
+        <p className="text-muted-foreground text-sm">
+          Ringkasan konsumsi · <span className="font-semibold text-primary">{formatHijriDate(today)}</span>
+        </p>
       </div>
 
       {/* Summary Stats Grid */}
@@ -61,8 +63,8 @@ export default function Dashboard() {
               </div>
             </div>
             <div className="w-full bg-secondary h-2 mt-4 rounded-full overflow-hidden">
-              <div 
-                className="bg-success h-full transition-all duration-500" 
+              <div
+                className="bg-success h-full transition-all duration-500"
                 style={{ width: `${summary?.totalPeserta ? ((summary.makanMalamSudahDiambil / summary.totalPeserta) * 100) : 0}%` }}
               />
             </div>
@@ -88,14 +90,14 @@ export default function Dashboard() {
               </div>
             </div>
             <div className="w-full bg-secondary h-2 mt-4 rounded-full overflow-hidden">
-              <div 
-                className="bg-accent h-full transition-all duration-500" 
+              <div
+                className="bg-accent h-full transition-all duration-500"
                 style={{ width: `${summary?.totalPeserta ? ((summary.sahurSudahDiambil / summary.totalPeserta) * 100) : 0}%` }}
               />
             </div>
           </CardContent>
         </Card>
-        
+
         <Card className="bg-gradient-to-br from-red-50 to-transparent border-red-100 dark:from-red-950/20 dark:border-red-900/30">
           <CardContent className="p-6">
             <div className="flex items-center justify-between">
@@ -119,12 +121,12 @@ export default function Dashboard() {
           <CardTitle>Data Peserta</CardTitle>
           <div className="relative w-full sm:w-72">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground w-4 h-4" />
-            <input 
-              type="text" 
-              placeholder="Cari nama, no peserta..." 
+            <input
+              type="text"
+              placeholder="Cari nama, no peserta..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-full h-10 pl-9 pr-4 rounded-xl border-border bg-card text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all shadow-sm"
+              className="w-full h-10 pl-9 pr-4 rounded-xl border border-border bg-card text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all shadow-sm"
             />
           </div>
         </CardHeader>
