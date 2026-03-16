@@ -1,15 +1,134 @@
-import React from "react";
-import { useListPeserta, useGetKuponSummary } from "@workspace/api-client-react";
-import { Card, CardContent, CardHeader, CardTitle, Badge } from "@/components/ui-elements";
-import { Search, UserCheck, Utensils, Coffee, AlertCircle } from "lucide-react";
+import React, { useState } from "react";
+import { useListPeserta, useGetKuponSummary, useUpdatePeserta, useDeletePeserta } from "@workspace/api-client-react";
+import { Card, CardContent, CardHeader, CardTitle, Badge, Button, Input, Label } from "@/components/ui-elements";
+import { Search, UserCheck, Utensils, Coffee, AlertCircle, Pencil, Trash2, X, Save } from "lucide-react";
 import { getCurrentDateString, formatHijriDate } from "@/lib/utils";
+import { useQueryClient } from "@tanstack/react-query";
+
+type Peserta = {
+  id: number;
+  nama: string;
+  nomorPeserta: string;
+  nomorHp: string;
+  alamat: string;
+  nfcUid?: string | null;
+  qrCode: string;
+  catatan?: string | null;
+  createdAt: string;
+};
+
+function EditModal({ peserta, onClose }: { peserta: Peserta; onClose: () => void }) {
+  const [form, setForm] = useState({
+    nama: peserta.nama,
+    nomorHp: peserta.nomorHp,
+    alamat: peserta.alamat,
+    catatan: peserta.catatan ?? "",
+  });
+  const [error, setError] = useState("");
+  const queryClient = useQueryClient();
+  const updateMutation = useUpdatePeserta();
+
+  const handleSave = async () => {
+    if (!form.nama.trim() || !form.nomorHp.trim() || !form.alamat.trim()) {
+      setError("Nama, No. HP, dan Alamat wajib diisi.");
+      return;
+    }
+    try {
+      await updateMutation.mutateAsync({
+        id: peserta.id,
+        data: {
+          nama: form.nama.trim(),
+          nomorHp: form.nomorHp.trim(),
+          alamat: form.alamat.trim(),
+          catatan: form.catatan.trim() || null,
+        },
+      });
+      await queryClient.invalidateQueries({ queryKey: ["listPeserta"] });
+      onClose();
+    } catch {
+      setError("Gagal menyimpan. Coba lagi.");
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+      <div className="bg-card rounded-2xl shadow-2xl w-full max-w-md border border-border">
+        <div className="flex items-center justify-between p-6 border-b border-border">
+          <div>
+            <h2 className="text-lg font-bold text-foreground">Edit Peserta</h2>
+            <p className="text-xs text-muted-foreground mt-0.5">{peserta.nomorPeserta}</p>
+          </div>
+          <button
+            onClick={onClose}
+            className="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-secondary text-muted-foreground hover:text-foreground transition-colors"
+          >
+            <X size={18} />
+          </button>
+        </div>
+
+        <div className="p-6 space-y-4">
+          <div className="space-y-1.5">
+            <Label htmlFor="edit-nama">Nama <span className="text-destructive">*</span></Label>
+            <Input
+              id="edit-nama"
+              value={form.nama}
+              onChange={(e) => setForm(f => ({ ...f, nama: e.target.value }))}
+              placeholder="Nama lengkap"
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="edit-hp">No. HP <span className="text-destructive">*</span></Label>
+            <Input
+              id="edit-hp"
+              value={form.nomorHp}
+              onChange={(e) => setForm(f => ({ ...f, nomorHp: e.target.value }))}
+              placeholder="08xx-xxxx-xxxx"
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="edit-alamat">Alamat <span className="text-destructive">*</span></Label>
+            <Input
+              id="edit-alamat"
+              value={form.alamat}
+              onChange={(e) => setForm(f => ({ ...f, alamat: e.target.value }))}
+              placeholder="Alamat lengkap"
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="edit-catatan">Catatan</Label>
+            <Input
+              id="edit-catatan"
+              value={form.catatan}
+              onChange={(e) => setForm(f => ({ ...f, catatan: e.target.value }))}
+              placeholder="Opsional"
+            />
+          </div>
+          {error && <p className="text-sm text-destructive">{error}</p>}
+        </div>
+
+        <div className="flex gap-3 p-6 pt-0">
+          <Button variant="outline" className="flex-1" onClick={onClose} disabled={updateMutation.isPending}>
+            Batal
+          </Button>
+          <Button className="flex-1" onClick={handleSave} disabled={updateMutation.isPending}>
+            <Save size={16} className="mr-2" />
+            {updateMutation.isPending ? "Menyimpan..." : "Simpan"}
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export default function Dashboard() {
-  const [search, setSearch] = React.useState("");
+  const [search, setSearch] = useState("");
+  const [editingPeserta, setEditingPeserta] = useState<Peserta | null>(null);
   const today = getCurrentDateString();
 
+  const queryClient = useQueryClient();
   const { data: pesertaList = [], isLoading: isLoadingPeserta } = useListPeserta();
   const { data: summary, isLoading: isLoadingSummary } = useGetKuponSummary({ tanggal: today });
+  const deleteMutation = useDeletePeserta();
 
   const filteredPeserta = pesertaList.filter(p =>
     p.nama.toLowerCase().includes(search.toLowerCase()) ||
@@ -17,8 +136,26 @@ export default function Dashboard() {
     p.qrCode.includes(search)
   );
 
+  const handleDelete = async (peserta: Peserta) => {
+    if (!window.confirm(`Hapus peserta "${peserta.nama}" (${peserta.nomorPeserta})?\n\nData kupon peserta ini juga akan ikut terhapus.`)) return;
+    try {
+      await deleteMutation.mutateAsync({ id: peserta.id });
+      await queryClient.invalidateQueries({ queryKey: ["listPeserta"] });
+      await queryClient.invalidateQueries({ queryKey: ["getKuponSummary"] });
+    } catch {
+      alert("Gagal menghapus peserta. Coba lagi.");
+    }
+  };
+
   return (
     <div className="space-y-8">
+      {editingPeserta && (
+        <EditModal
+          peserta={editingPeserta}
+          onClose={() => setEditingPeserta(null)}
+        />
+      )}
+
       <div>
         <h1 className="text-3xl md:text-4xl font-display font-bold text-foreground mb-1">Dashboard</h1>
         <p className="text-muted-foreground text-sm">
@@ -134,30 +271,31 @@ export default function Dashboard() {
           <table className="w-full text-sm text-left">
             <thead className="text-xs text-muted-foreground uppercase bg-secondary/50">
               <tr>
-                <th className="px-6 py-4 font-semibold rounded-tl-xl">No. Peserta</th>
+                <th className="px-6 py-4 font-semibold">No. Peserta</th>
                 <th className="px-6 py-4 font-semibold">Nama</th>
                 <th className="px-6 py-4 font-semibold">No. HP</th>
                 <th className="px-6 py-4 font-semibold">Alamat</th>
                 <th className="px-6 py-4 font-semibold">Status ID</th>
-                <th className="px-6 py-4 font-semibold rounded-tr-xl">Catatan</th>
+                <th className="px-6 py-4 font-semibold">Catatan</th>
+                <th className="px-6 py-4 font-semibold text-right">Aksi</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border/50">
               {isLoadingPeserta ? (
                 <tr>
-                  <td colSpan={6} className="px-6 py-12 text-center text-muted-foreground">
+                  <td colSpan={7} className="px-6 py-12 text-center text-muted-foreground">
                     Memuat data peserta...
                   </td>
                 </tr>
               ) : filteredPeserta.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="px-6 py-12 text-center text-muted-foreground">
+                  <td colSpan={7} className="px-6 py-12 text-center text-muted-foreground">
                     Tidak ada data peserta yang ditemukan.
                   </td>
                 </tr>
               ) : (
                 filteredPeserta.map((peserta) => (
-                  <tr key={peserta.id} className="hover:bg-secondary/30 transition-colors">
+                  <tr key={peserta.id} className="hover:bg-secondary/30 transition-colors group">
                     <td className="px-6 py-4 font-medium text-foreground whitespace-nowrap">
                       {peserta.nomorPeserta}
                     </td>
@@ -167,7 +305,7 @@ export default function Dashboard() {
                     <td className="px-6 py-4 text-muted-foreground">
                       {peserta.nomorHp}
                     </td>
-                    <td className="px-6 py-4 text-muted-foreground max-w-[200px] truncate" title={peserta.alamat}>
+                    <td className="px-6 py-4 text-muted-foreground max-w-[180px] truncate" title={peserta.alamat}>
                       {peserta.alamat}
                     </td>
                     <td className="px-6 py-4">
@@ -182,6 +320,25 @@ export default function Dashboard() {
                     </td>
                     <td className="px-6 py-4 text-muted-foreground text-xs italic">
                       {peserta.catatan || "-"}
+                    </td>
+                    <td className="px-6 py-4">
+                      <div className="flex items-center justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                        <button
+                          onClick={() => setEditingPeserta(peserta as Peserta)}
+                          className="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-primary/10 text-muted-foreground hover:text-primary transition-colors"
+                          title="Edit peserta"
+                        >
+                          <Pencil size={15} />
+                        </button>
+                        <button
+                          onClick={() => handleDelete(peserta as Peserta)}
+                          disabled={deleteMutation.isPending}
+                          className="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-destructive/10 text-muted-foreground hover:text-destructive transition-colors"
+                          title="Hapus peserta"
+                        >
+                          <Trash2 size={15} />
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))
