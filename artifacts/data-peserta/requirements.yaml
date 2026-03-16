@@ -1,0 +1,21 @@
+packages:
+  "framer-motion": "For smooth page transitions and micro-interactions"
+  "jsqr": "For scanning QR codes from the device camera"
+  "xlsx": "SheetJS for exporting participant and coupon data to Excel"
+  "qrcode.react": "To generate and display QR codes for participants"
+  "date-fns": "For formatting and handling Ramadhan dates easily"
+  "@hookform/resolvers": "Zod validation resolver for React Hook Form"
+  "react-hook-form": "For robust form state management"
+  "zod": "For form schema validation"
+  "clsx": "Utility for constructing className strings conditionally"
+  "tailwind-merge": "Utility for merging Tailwind CSS classes"
+
+images:
+  - path: "artifacts/data-peserta/public/images/hero-islamic.png"
+    description: "Subtle, elegant abstract geometric Islamic pattern background in deep emerald green and soft gold, low opacity, modern clean style"
+    aspect_ratio: "16:9"
+
+notes:
+  - Uses @workspace/api-client-react for generated React Query hooks
+  - Web NFC API (NDEFReader) is used for NFC pairing, requires Chrome on Android and HTTPS
+  - Camera access requires HTTPS or localhost

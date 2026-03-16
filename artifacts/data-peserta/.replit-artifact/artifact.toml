@@ -1,0 +1,31 @@
+kind = "web"
+previewPath = "/"
+title = "Data Peserta Itikaf"
+version = "1.0.0"
+id = "artifacts/data-peserta"
+router = "path"
+
+[[integratedSkills]]
+name = "react-vite"
+version = "1.0.0"
+
+[[services]]
+localPort = 22166
+name = "web"
+paths = ["/"]
+
+[services.development]
+run = "pnpm --filter @workspace/data-peserta run dev"
+
+[services.env]
+PORT = "22166"
+BASE_PATH = "/"
+
+[services.production]
+build = ["pnpm", "--filter", "@workspace/data-peserta", "run", "build"]
+publicDir = "artifacts/data-peserta/dist/public"
+serve = "static"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"

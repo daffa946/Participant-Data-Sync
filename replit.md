@@ -2,7 +2,7 @@
 
 ## Overview
 
-pnpm workspace monorepo using TypeScript. Each package manages its own dependencies.
+pnpm workspace monorepo using TypeScript. Contains a full-stack "Data Peserta Itikaf" - an Islamic retreat (Itikaf) participant management system with coupon tracking for meals (makan malam & sahur), QR code scanning, NFC pairing, and Excel export.
 
 ## Stack
 
@@ -15,82 +15,77 @@ pnpm workspace monorepo using TypeScript. Each package manages its own dependenc
 - **Validation**: Zod (`zod/v4`), `drizzle-zod`
 - **API codegen**: Orval (from OpenAPI spec)
 - **Build**: esbuild (CJS bundle)
+- **Frontend**: React + Vite, Tailwind CSS, shadcn/ui, React Query
+- **QR Scan**: jsqr library
+- **NFC**: Web NFC API (Chrome Android)
+- **Excel Export**: SheetJS (xlsx)
 
 ## Structure
 
 ```text
 artifacts-monorepo/
 ├── artifacts/              # Deployable applications
-│   └── api-server/         # Express API server
+│   ├── api-server/         # Express API server
+│   └── data-peserta/       # React frontend (main app)
 ├── lib/                    # Shared libraries
 │   ├── api-spec/           # OpenAPI spec + Orval codegen config
 │   ├── api-client-react/   # Generated React Query hooks
 │   ├── api-zod/            # Generated Zod schemas from OpenAPI
 │   └── db/                 # Drizzle ORM schema + DB connection
-├── scripts/                # Utility scripts (single workspace package)
-│   └── src/                # Individual .ts scripts, run via `pnpm --filter @workspace/scripts run <script>`
-├── pnpm-workspace.yaml     # pnpm workspace (artifacts/*, lib/*, lib/integrations/*, scripts)
-├── tsconfig.base.json      # Shared TS options (composite, bundler resolution, es2022)
+├── scripts/                # Utility scripts
+├── pnpm-workspace.yaml     # pnpm workspace config
+├── tsconfig.base.json      # Shared TS options
 ├── tsconfig.json           # Root TS project references
-└── package.json            # Root package with hoisted devDeps
+└── package.json            # Root package scripts
 ```
 
-## TypeScript & Composite Projects
+## Database Schema
 
-Every package extends `tsconfig.base.json` which sets `composite: true`. The root `tsconfig.json` lists all packages as project references. This means:
+### `peserta` table
+- `id` - serial PK
+- `nama` - participant name
+- `nomor_peserta` - auto-generated unique ID (e.g. ITK-0001)
+- `nomor_hp` - phone number
+- `alamat` - address
+- `nfc_uid` - NFC card UID (nullable, set via pairing)
+- `qr_code` - unique QR code string (auto-generated)
+- `catatan` - optional notes
+- `created_at` - timestamp
 
-- **Always typecheck from the root** — run `pnpm run typecheck` (which runs `tsc --build --emitDeclarationOnly`). This builds the full dependency graph so that cross-package imports resolve correctly. Running `tsc` inside a single package will fail if its dependencies haven't been built yet.
-- **`emitDeclarationOnly`** — we only emit `.d.ts` files during typecheck; actual JS bundling is handled by esbuild/tsx/vite...etc, not `tsc`.
-- **Project references** — when package A depends on package B, A's `tsconfig.json` must list B in its `references` array. `tsc --build` uses this to determine build order and skip up-to-date packages.
+### `kupon` table
+- `id` - serial PK
+- `peserta_id` - FK to peserta
+- `tanggal` - date (Ramadhan date, resets per day)
+- `jenis_kupon` - enum: makan_malam | sahur
+- `status_kupon` - enum: belum_diambil | sudah_diambil
+- `waktu_pengambilan` - timestamp when claimed (nullable)
+- `created_at` - timestamp
 
-## Root Scripts
+## Key Features
 
-- `pnpm run build` — runs `typecheck` first, then recursively runs `build` in all packages that define it
-- `pnpm run typecheck` — runs `tsc --build --emitDeclarationOnly` using project references
+1. **Dashboard**: Participant list with search, summary stats (total, makan malam, sahur counts)
+2. **Scan Kupon**: QR scanner (camera) + NFC tap + manual input; anti-duplication; per-date reset
+3. **Tambah Peserta**: Manual participant registration with auto-generated QR code and No. Peserta
+4. **Pairing NFC**: Link NFC card UID to a participant via Web NFC API (Chrome Android)
+5. **Export Data**: Download Excel (.xlsx) with participant + coupon status for selected date
 
-## Packages
+## API Endpoints
 
-### `artifacts/api-server` (`@workspace/api-server`)
+All under `/api`:
+- `GET /peserta` - list all participants
+- `POST /peserta` - create participant
+- `PUT /peserta/:id` - update participant
+- `DELETE /peserta/:id` - delete participant
+- `GET /peserta/export?tanggal=YYYY-MM-DD` - export data as JSON for Excel
+- `GET /kupon?tanggal=YYYY-MM-DD` - list coupon statuses for date
+- `POST /kupon/scan` - scan QR/NFC to claim coupon
+- `POST /kupon/reset` - reset coupons for date/type
+- `GET /kupon/summary?tanggal=YYYY-MM-DD` - summary stats
+- `POST /nfc/pair` - pair NFC UID to participant
 
-Express 5 API server. Routes live in `src/routes/` and use `@workspace/api-zod` for request and response validation and `@workspace/db` for persistence.
+## Kupon Logic
 
-- Entry: `src/index.ts` — reads `PORT`, starts Express
-- App setup: `src/app.ts` — mounts CORS, JSON/urlencoded parsing, routes at `/api`
-- Routes: `src/routes/index.ts` mounts sub-routers; `src/routes/health.ts` exposes `GET /health` (full path: `/api/health`)
-- Depends on: `@workspace/db`, `@workspace/api-zod`
-- `pnpm --filter @workspace/api-server run dev` — run the dev server
-- `pnpm --filter @workspace/api-server run build` — production esbuild bundle (`dist/index.cjs`)
-- Build bundles an allowlist of deps (express, cors, pg, drizzle-orm, zod, etc.) and externalizes the rest
-
-### `lib/db` (`@workspace/db`)
-
-Database layer using Drizzle ORM with PostgreSQL. Exports a Drizzle client instance and schema models.
-
-- `src/index.ts` — creates a `Pool` + Drizzle instance, exports schema
-- `src/schema/index.ts` — barrel re-export of all models
-- `src/schema/<modelname>.ts` — table definitions with `drizzle-zod` insert schemas (no models definitions exist right now)
-- `drizzle.config.ts` — Drizzle Kit config (requires `DATABASE_URL`, automatically provided by Replit)
-- Exports: `.` (pool, db, schema), `./schema` (schema only)
-
-Production migrations are handled by Replit when publishing. In development, we just use `pnpm --filter @workspace/db run push`, and we fallback to `pnpm --filter @workspace/db run push-force`.
-
-### `lib/api-spec` (`@workspace/api-spec`)
-
-Owns the OpenAPI 3.1 spec (`openapi.yaml`) and the Orval config (`orval.config.ts`). Running codegen produces output into two sibling packages:
-
-1. `lib/api-client-react/src/generated/` — React Query hooks + fetch client
-2. `lib/api-zod/src/generated/` — Zod schemas
-
-Run codegen: `pnpm --filter @workspace/api-spec run codegen`
-
-### `lib/api-zod` (`@workspace/api-zod`)
-
-Generated Zod schemas from the OpenAPI spec (e.g. `HealthCheckResponse`). Used by `api-server` for response validation.
-
-### `lib/api-client-react` (`@workspace/api-client-react`)
-
-Generated React Query hooks and fetch client from the OpenAPI spec (e.g. `useHealthCheck`, `healthCheck`).
-
-### `scripts` (`@workspace/scripts`)
-
-Utility scripts package. Each script is a `.ts` file in `src/` with a corresponding npm script in `package.json`. Run scripts via `pnpm --filter @workspace/scripts run <script>`. Scripts can import any workspace package (e.g., `@workspace/db`) by adding it as a dependency in `scripts/package.json`.
+- Each participant gets 2 coupon slots per date: makan_malam and sahur
+- Once claimed, anti-duplication prevents double-claiming
+- System resets per Ramadhan date - a new date = fresh coupons
+- Admins can manually reset coupons via the reset button

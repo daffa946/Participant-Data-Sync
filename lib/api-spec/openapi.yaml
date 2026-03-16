@@ -1,15 +1,20 @@
 openapi: 3.1.0
 info:
-  # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: API specification for Data Peserta Itikaf
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: peserta
+    description: Peserta (participant) operations
+  - name: kupon
+    description: Coupon operations
+  - name: nfc
+    description: NFC pairing operations
 paths:
   /healthz:
     get:
@@ -24,6 +29,239 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /peserta:
+    get:
+      operationId: listPeserta
+      tags: [peserta]
+      summary: List all peserta
+      responses:
+        "200":
+          description: List of peserta
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Peserta"
+    post:
+      operationId: createPeserta
+      tags: [peserta]
+      summary: Create a new peserta
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreatePesertaInput"
+      responses:
+        "201":
+          description: Created peserta
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Peserta"
+
+  /peserta/{id}:
+    get:
+      operationId: getPeserta
+      tags: [peserta]
+      summary: Get peserta by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Peserta detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Peserta"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    put:
+      operationId: updatePeserta
+      tags: [peserta]
+      summary: Update peserta
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdatePesertaInput"
+      responses:
+        "200":
+          description: Updated peserta
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Peserta"
+    delete:
+      operationId: deletePeserta
+      tags: [peserta]
+      summary: Delete peserta
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+
+  /kupon:
+    get:
+      operationId: listKupon
+      tags: [kupon]
+      summary: List all kupon for a date
+      parameters:
+        - name: tanggal
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          description: List of kupon
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Kupon"
+
+  /kupon/scan:
+    post:
+      operationId: scanKupon
+      tags: [kupon]
+      summary: Scan QR or NFC to claim kupon
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ScanKuponInput"
+      responses:
+        "200":
+          description: Scan result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ScanKuponResult"
+        "400":
+          description: Error (already claimed, not found)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /kupon/reset:
+    post:
+      operationId: resetKupon
+      tags: [kupon]
+      summary: Reset kupon for a specific date
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResetKuponInput"
+      responses:
+        "200":
+          description: Reset result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+
+  /kupon/summary:
+    get:
+      operationId: getKuponSummary
+      tags: [kupon]
+      summary: Get summary of kupon status
+      parameters:
+        - name: tanggal
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KuponSummary"
+
+  /nfc/pair:
+    post:
+      operationId: pairNfc
+      tags: [nfc]
+      summary: Pair NFC UID with peserta
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PairNfcInput"
+      responses:
+        "200":
+          description: Pairing result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Peserta"
+        "404":
+          description: Peserta not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /peserta/export:
+    get:
+      operationId: exportPeserta
+      tags: [peserta]
+      summary: Export peserta data as JSON for Excel generation
+      parameters:
+        - name: tanggal
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Export data
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                required:
+                  - data
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +272,193 @@ components:
       required:
         - status
 
+    Peserta:
+      type: object
+      properties:
+        id:
+          type: integer
+        nama:
+          type: string
+        nomorPeserta:
+          type: string
+        nomorHp:
+          type: string
+        alamat:
+          type: string
+        nfcUid:
+          type: string
+          nullable: true
+        qrCode:
+          type: string
+        catatan:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+      required:
+        - id
+        - nama
+        - nomorPeserta
+        - nomorHp
+        - alamat
+        - qrCode
+        - createdAt
+
+    CreatePesertaInput:
+      type: object
+      properties:
+        nama:
+          type: string
+        nomorHp:
+          type: string
+        alamat:
+          type: string
+        catatan:
+          type: string
+          nullable: true
+      required:
+        - nama
+        - nomorHp
+        - alamat
+
+    UpdatePesertaInput:
+      type: object
+      properties:
+        nama:
+          type: string
+        nomorHp:
+          type: string
+        alamat:
+          type: string
+        catatan:
+          type: string
+          nullable: true
+
+    Kupon:
+      type: object
+      properties:
+        id:
+          type: integer
+        pesertaId:
+          type: integer
+        pesertaNama:
+          type: string
+        pesertaNomorPeserta:
+          type: string
+        tanggal:
+          type: string
+        jenisKupon:
+          type: string
+          enum: [makan_malam, sahur]
+        statusKupon:
+          type: string
+          enum: [belum_diambil, sudah_diambil]
+        waktuPengambilan:
+          type: string
+          nullable: true
+      required:
+        - id
+        - pesertaId
+        - pesertaNama
+        - pesertaNomorPeserta
+        - tanggal
+        - jenisKupon
+        - statusKupon
+
+    ScanKuponInput:
+      type: object
+      properties:
+        identifier:
+          type: string
+          description: QR code value or NFC UID
+        jenisKupon:
+          type: string
+          enum: [makan_malam, sahur]
+        tanggal:
+          type: string
+      required:
+        - identifier
+        - jenisKupon
+        - tanggal
+
+    ScanKuponResult:
+      type: object
+      properties:
+        success:
+          type: boolean
+        message:
+          type: string
+        peserta:
+          $ref: "#/components/schemas/Peserta"
+        kupon:
+          $ref: "#/components/schemas/Kupon"
+      required:
+        - success
+        - message
+        - peserta
+        - kupon
+
+    KuponSummary:
+      type: object
+      properties:
+        tanggal:
+          type: string
+        totalPeserta:
+          type: integer
+        makanMalamSudahDiambil:
+          type: integer
+        makanMalamBelumDiambil:
+          type: integer
+        sahurSudahDiambil:
+          type: integer
+        sahurBelumDiambil:
+          type: integer
+      required:
+        - tanggal
+        - totalPeserta
+        - makanMalamSudahDiambil
+        - makanMalamBelumDiambil
+        - sahurSudahDiambil
+        - sahurBelumDiambil
+
+    ResetKuponInput:
+      type: object
+      properties:
+        tanggal:
+          type: string
+        jenisKupon:
+          type: string
+          enum: [makan_malam, sahur, semua]
+      required:
+        - tanggal
+        - jenisKupon
+
+    PairNfcInput:
+      type: object
+      properties:
+        pesertaId:
+          type: integer
+        nfcUid:
+          type: string
+      required:
+        - pesertaId
+        - nfcUid
+
+    SuccessResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        message:
+          type: string
+      required:
+        - success
+        - message
+
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+      required:
+        - error
