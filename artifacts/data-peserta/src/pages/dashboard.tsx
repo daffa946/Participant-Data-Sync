@@ -127,10 +127,14 @@ function QRModal({ peserta, onClose }: { peserta: Peserta; onClose: () => void }
   const handleDownload = () => {
     const svgEl = wrapperRef.current?.querySelector("svg");
     if (!svgEl) return;
-    const size = 600;
+    const qrSize = 560;
+    const padding = 40;
+    const nameHeight = 100;
+    const totalHeight = padding + qrSize + nameHeight + padding;
+    const totalWidth = qrSize + padding * 2;
     const canvas = document.createElement("canvas");
-    canvas.width = size;
-    canvas.height = size;
+    canvas.width = totalWidth;
+    canvas.height = totalHeight;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
     const serializer = new XMLSerializer();
@@ -140,8 +144,15 @@ function QRModal({ peserta, onClose }: { peserta: Peserta; onClose: () => void }
     const img = new Image();
     img.onload = () => {
       ctx.fillStyle = "#ffffff";
-      ctx.fillRect(0, 0, size, size);
-      ctx.drawImage(img, 0, 0, size, size);
+      ctx.fillRect(0, 0, totalWidth, totalHeight);
+      ctx.drawImage(img, padding, padding, qrSize, qrSize);
+      ctx.fillStyle = "#1a1a1a";
+      ctx.font = `bold 36px sans-serif`;
+      ctx.textAlign = "center";
+      ctx.fillText(peserta.nama, totalWidth / 2, padding + qrSize + 52);
+      ctx.fillStyle = "#666666";
+      ctx.font = `28px sans-serif`;
+      ctx.fillText(peserta.nomorPeserta, totalWidth / 2, padding + qrSize + 92);
       const a = document.createElement("a");
       a.download = `QR-${peserta.nomorPeserta}.png`;
       a.href = canvas.toDataURL("image/png");
@@ -167,13 +178,15 @@ function QRModal({ peserta, onClose }: { peserta: Peserta; onClose: () => void }
           </button>
         </div>
         <div className="flex flex-col items-center gap-4 p-6">
-          <div ref={wrapperRef} className="bg-white p-4 rounded-xl shadow-inner border border-border">
+          <div ref={wrapperRef} className="bg-white p-4 rounded-xl shadow-inner border border-border flex flex-col items-center gap-2">
             <QRCodeSVG
               value={peserta.qrCode}
               size={200}
               level="H"
               includeMargin={false}
             />
+            <p className="text-sm font-bold text-gray-800 text-center leading-tight">{peserta.nama}</p>
+            <p className="text-xs text-gray-500 text-center">{peserta.nomorPeserta}</p>
           </div>
           <p className="text-xs font-mono text-muted-foreground break-all text-center">{peserta.qrCode}</p>
           <Button variant="outline" className="w-full" onClick={handleDownload}>
@@ -388,7 +401,7 @@ export default function Dashboard() {
                       {peserta.catatan || "-"}
                     </td>
                     <td className="px-6 py-4">
-                      <div className="flex items-center justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                      <div className="flex items-center justify-end gap-1">
                         <button
                           onClick={() => setQrPeserta(peserta as Peserta)}
                           className="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-secondary text-muted-foreground hover:text-foreground transition-colors"

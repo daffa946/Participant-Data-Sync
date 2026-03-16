@@ -6,9 +6,26 @@ import { Utensils, Coffee, Search, CheckCircle2, XCircle, RotateCcw, AlertTriang
 import { getCurrentDateString, formatHijriDate, addDaysToHijriString, formatWitaTime, cn } from "@/lib/utils";
 import { motion, AnimatePresence } from "framer-motion";
 
+function getJenisKuponOtomatis(): "sahur" | "makan_malam" {
+  const now = new Date();
+  const witaHour = (now.getUTCHours() + 8) % 24;
+  if (witaHour >= 3 && witaHour < 5) return "sahur";
+  if (witaHour >= 8 && witaHour < 10) return "makan_malam";
+  return "makan_malam";
+}
+
+function getInfoWaktu(): { label: string; aktif: boolean } {
+  const now = new Date();
+  const witaHour = (now.getUTCHours() + 8) % 24;
+  if (witaHour >= 3 && witaHour < 5) return { label: "Waktu Sahur (03:00–05:00)", aktif: true };
+  if (witaHour >= 8 && witaHour < 10) return { label: "Waktu Makan Malam (08:00–10:00)", aktif: true };
+  return { label: "Di luar jam makan", aktif: false };
+}
+
 export default function Kupon() {
   const [tanggal, setTanggal] = useState(getCurrentDateString());
-  const [jenisKupon, setJenisKupon] = useState<"makan_malam" | "sahur">("makan_malam");
+  const [jenisKupon, setJenisKupon] = useState<"makan_malam" | "sahur">(getJenisKuponOtomatis);
+  const infoWaktu = getInfoWaktu();
   const [manualId, setManualId] = useState("");
   const [isScanning, setIsScanning] = useState(false);
   const [scanResult, setScanResult] = useState<{ success: boolean; message: string; peserta?: any; type?: string } | null>(null);
@@ -92,6 +109,17 @@ export default function Kupon() {
             <ChevronRight size={18} />
           </button>
         </div>
+      </div>
+
+      {/* Info Waktu Otomatis */}
+      <div className={cn(
+        "flex items-center justify-center gap-2 text-xs py-1.5 px-3 rounded-full mx-auto w-fit border",
+        infoWaktu.aktif
+          ? "bg-success/10 text-success border-success/20"
+          : "bg-secondary text-muted-foreground border-border"
+      )}>
+        <span className={infoWaktu.aktif ? "text-success" : "text-muted-foreground"}>●</span>
+        {infoWaktu.aktif ? `Otomatis: ${infoWaktu.label}` : infoWaktu.label} · bisa ganti manual
       </div>
 
       {/* Jenis Kupon Toggle */}
